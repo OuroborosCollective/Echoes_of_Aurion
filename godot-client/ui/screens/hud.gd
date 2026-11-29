@@ -10,6 +10,16 @@ signal camera_zoom_requested(factor: float)
 signal menu_changed(open: bool)
 signal exit_requested
 
+const DEFAULT_HOTBAR := ["1", "2", "3", "4", "5"]
+# Named skills supported by the Aurion zone protocol (shared/ax1BladeSkillProtocol.ts).
+const HOTBAR_SKILLS := {
+	"1": ["k_strike", "Hieb"],
+	"2": ["k_charge", "Ansturm"],
+	"3": ["k_shield", "Schild"],
+	"4": ["k_whirlwind", "Wirbel"],
+	"5": ["k_overdrive", "Overdrive"],
+}
+
 @onready var player: Control = $Player
 @onready var player_name: Label = $Player/Content/PlayerName
 @onready var health_label: Label = $Player/Content/HealthLabel
@@ -39,13 +49,15 @@ func _ready() -> void:
 	skills.columns = 3
 	skills.name = "Skills"
 	add_child(skills)
-	for pair in [["k_strike", "Hieb"], ["k_charge", "Ansturm"], ["k_shield", "Schild"], ["k_whirlwind", "Wirbel"], ["k_overdrive", "Overdrive"]]:
+	for pair in HOTBAR_SKILLS.values():
 		var button := Button.new()
 		button.name = pair[0]
 		button.disabled = true
 		button.text = pair[1]
 		button.custom_minimum_size = Vector2(76, 48)
-		button.pressed.connect(func(): skill_requested.emit(pair[0]))
+		button.pressed.connect(func():
+			if button.is_visible_in_tree() and not button.disabled:
+				skill_requested.emit(pair[0]))
 		skills.add_child(button)
 	$MenuPanel/Scroll/Content/Close.pressed.connect(func(): set_menu_open(false))
 	$MenuPanel/Scroll/Content/Diagnostics.pressed.connect(func():
@@ -58,6 +70,22 @@ func _ready() -> void:
 		set_menu_open(false)
 		settings_requested.emit())
 	exit_confirmation.confirmed.connect(func(): exit_requested.emit())
+
+func set_hotbar(commands: Array) -> void:
+	var skills := get_node("Skills")
+	for button in skills.get_children():
+		button.hide()
+	var slot := 0
+	for command in commands:
+		if not HOTBAR_SKILLS.has(command):
+			continue
+		var button: Button = skills.get_node(HOTBAR_SKILLS[command][0])
+		skills.move_child(button, slot)
+		button.show()
+		slot += 1
+
+func reset_hotbar() -> void:
+	set_hotbar(DEFAULT_HOTBAR)
 
 func set_menu_open(open: bool) -> void:
 	if menu_panel.visible == open:

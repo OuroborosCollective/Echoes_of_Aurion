@@ -10,13 +10,20 @@ const MAX_UI_SCALE := 1.25
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var ui_scale: float = DEFAULT_UI_SCALE
 
+var _config_path: String
+
+func _init(config_path: String = CONFIG_PATH) -> void:
+	_config_path = config_path
+
 func load_preferences() -> void:
 	var config := ConfigFile.new()
-	if config.load(CONFIG_PATH) != OK:
+	if config.load(_config_path) != OK:
 		_apply_audio()
 		return
-	master_volume = clampf(float(config.get_value("audio", "master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
-	ui_scale = clampf(float(config.get_value("display", "ui_scale", DEFAULT_UI_SCALE)), MIN_UI_SCALE, MAX_UI_SCALE)
+	var volume := float(config.get_value("audio", "master_volume", DEFAULT_MASTER_VOLUME))
+	var scale := float(config.get_value("display", "ui_scale", DEFAULT_UI_SCALE))
+	master_volume = clampf(volume, 0.0, 1.0) if is_finite(volume) else DEFAULT_MASTER_VOLUME
+	ui_scale = clampf(scale, MIN_UI_SCALE, MAX_UI_SCALE) if is_finite(scale) else DEFAULT_UI_SCALE
 	_apply_audio()
 
 func set_master_volume(value: float) -> bool:
@@ -41,4 +48,4 @@ func _save() -> bool:
 	var config := ConfigFile.new()
 	config.set_value("audio", "master_volume", master_volume)
 	config.set_value("display", "ui_scale", ui_scale)
-	return config.save(CONFIG_PATH) == OK
+	return config.save(_config_path) == OK

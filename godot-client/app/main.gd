@@ -458,6 +458,7 @@ func _reset_projection() -> void:
 	# An old HTTP completion/actor must not survive a new authenticated zone.
 	if _player_ui_api != null:
 		_player_ui_api.cancel()
+	mobile_hud.reset_hotbar()
 	if _settings_screen != null:
 		_settings_screen.close_settings()
 	if _world_studio != null:
@@ -643,7 +644,8 @@ func _on_zone_connected() -> void:
 	login.disabled = true
 	_show_3d()
 	_world_studio.configure(_auth_start, _config.server_base_url, _confirmed_zone.connection_id())
-	# The authenticated optional reader cannot invalidate the v5 zone transport.
+	# Optional readers do not gate entry to the verified zone.
+	_player_ui_api.request_player_ui(_config.server_base_url)
 	if _appearance_api != null and not _appearance_api.request_self(_config.server_base_url, _confirmed_zone.connection_id()):
 		_appearance_diagnostic = "Erscheinung derzeit nicht abrufbar"
 	if _quest_npc_api != null and not _quest_npc_api.request_npcs(_config.server_base_url, _confirmed_zone.connection_id()):
@@ -833,9 +835,8 @@ func _open_settings() -> void:
 	if not _auth_start.protected_response_allowed():
 		_settings_screen.show_error("Melde dich an, um servergespeicherte Steuerungen zu laden.")
 		return
-	if not _player_ui_api.request_player_ui(_config.server_base_url):
-		if _settings_screen.is_pending():
-			_settings_screen.show_error("Aurion konnte den Einstellungs-Readback nicht starten. Bitte erneut laden.")
+	if not _player_ui_api.is_reading() and not _player_ui_api.request_player_ui(_config.server_base_url) and _settings_screen.is_pending():
+		_settings_screen.show_error("Aurion konnte den Einstellungs-Readback nicht starten. Bitte erneut laden.")
 
 func _reload_settings() -> void:
 	if _settings_screen == null or not _settings_screen.visible:
@@ -868,10 +869,12 @@ func _close_settings() -> void:
 	_restore_mobile_joystick()
 
 func _on_player_ui_ready(readback: Dictionary) -> void:
+	mobile_hud.set_hotbar(readback["settings"]["hotbar"])
 	if _settings_screen != null and _settings_screen.visible:
 		_settings_screen.show_readback(readback)
 
 func _on_player_controls_saved(readback: Dictionary) -> void:
+	mobile_hud.set_hotbar(readback["settings"]["hotbar"])
 	if _settings_screen != null and _settings_screen.visible:
 		_settings_screen.show_readback(readback, "Änderungen serverseitig gespeichert und unabhängig zurückgelesen.")
 

@@ -75,6 +75,9 @@ func request_player_ui(base_url: String, allow_local: bool = false) -> bool:
 		return _begin_refresh()
 	return _send()
 
+func is_reading() -> bool:
+	return _active and _operation == "read"
+
 func save_controls(base_url: String, user_id: int, settings: Dictionary, allow_local: bool = false) -> bool:
 	if _active or not is_inside_tree() or user_id <= 0:
 		return false
@@ -222,8 +225,6 @@ func _begin_refresh() -> bool:
 func _on_refresh_succeeded() -> void:
 	if _active and _waiting_refresh:
 		_waiting_refresh = false
-		if _operation == "verify":
-			_retried = false
 		_send()
 
 func _on_refresh_failed(_reason: String) -> void:

@@ -22,6 +22,7 @@ class TestAuth:
 	var token := "a".repeat(43)
 	var generation := 1
 	var allowed := true
+	var refresh_count := 0
 	func access_token() -> String:
 		return token
 	func session_generation() -> int:
@@ -29,7 +30,9 @@ class TestAuth:
 	func protected_response_allowed(_now_ms: int = -1) -> bool:
 		return allowed
 	func refresh() -> bool:
-		return false
+		refresh_count += 1
+		refresh_succeeded.emit.call_deferred()
+		return true
 	func refresh_in_flight() -> bool:
 		return false
 
@@ -105,6 +108,14 @@ func verify() -> void:
 	require(last_readback.get("settings", {}).get("revision") == 8, "server revision did not advance exactly once")
 	require(last_readback.get("settings", {}).get("autoLoot") == false, "confirmed value differs from requested value")
 	require(readback_count == 1, "independent save verification was emitted as an unrelated initial read")
+	var next_settings: Dictionary = last_readback["settings"].duplicate(true)
+	next_settings["autoLoot"] = true
+	completed = false
+	last_error = ""
+	require(api.save_controls(SERVER, 42, next_settings, true), "second valid mutation did not start")
+	await _wait_for_completion()
+	require(auth.refresh_count == 1, "verification got more than one auth refresh")
+	require(last_error == "PLAYER_UI_AUTH_REQUIRED" and saved_count == 1, "second verification 401 did not terminate without confirmation")
 	auth.generation = 2
 	auth.session_succeeded.emit()
 	completed = false
