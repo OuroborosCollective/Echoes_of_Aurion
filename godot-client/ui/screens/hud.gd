@@ -5,9 +5,20 @@ signal skill_requested(skill_id: String)
 signal attack_requested
 signal diagnostics_requested
 signal world_studio_requested
+signal settings_requested
 signal camera_zoom_requested(factor: float)
 signal menu_changed(open: bool)
 signal exit_requested
+
+const DEFAULT_HOTBAR := ["1", "2", "3", "4", "5"]
+# Named skills supported by the Aurion zone protocol (shared/ax1BladeSkillProtocol.ts).
+const HOTBAR_SKILLS := {
+	"1": ["k_strike", "Hieb"],
+	"2": ["k_charge", "Ansturm"],
+	"3": ["k_shield", "Schild"],
+	"4": ["k_whirlwind", "Wirbel"],
+	"5": ["k_overdrive", "Overdrive"],
+}
 
 @onready var player: Control = $Player
 @onready var player_name: Label = $Player/Content/PlayerName
@@ -38,13 +49,15 @@ func _ready() -> void:
 	skills.columns = 3
 	skills.name = "Skills"
 	add_child(skills)
-	for pair in [["k_strike", "Hieb"], ["k_charge", "Ansturm"], ["k_shield", "Schild"], ["k_whirlwind", "Wirbel"], ["k_overdrive", "Overdrive"]]:
+	for pair in HOTBAR_SKILLS.values():
 		var button := Button.new()
 		button.name = pair[0]
 		button.disabled = true
 		button.text = pair[1]
 		button.custom_minimum_size = Vector2(76, 48)
-		button.pressed.connect(func(): skill_requested.emit(pair[0]))
+		button.pressed.connect(func():
+			if button.is_visible_in_tree() and not button.disabled:
+				skill_requested.emit(pair[0]))
 		skills.add_child(button)
 	$MenuPanel/Scroll/Content/Close.pressed.connect(func(): set_menu_open(false))
 	$MenuPanel/Scroll/Content/Diagnostics.pressed.connect(func():
@@ -53,7 +66,26 @@ func _ready() -> void:
 	$MenuPanel/Scroll/Content/WorldStudio.pressed.connect(func():
 		set_menu_open(false)
 		world_studio_requested.emit())
+	$MenuPanel/Scroll/Content/Settings.pressed.connect(func():
+		set_menu_open(false)
+		settings_requested.emit())
 	exit_confirmation.confirmed.connect(func(): exit_requested.emit())
+
+func set_hotbar(commands: Array) -> void:
+	var skills := get_node("Skills")
+	for button in skills.get_children():
+		button.hide()
+	var slot := 0
+	for command in commands:
+		if not HOTBAR_SKILLS.has(command):
+			continue
+		var button: Button = skills.get_node(HOTBAR_SKILLS[command][0])
+		skills.move_child(button, slot)
+		button.show()
+		slot += 1
+
+func reset_hotbar() -> void:
+	set_hotbar(DEFAULT_HOTBAR)
 
 func set_menu_open(open: bool) -> void:
 	if menu_panel.visible == open:
@@ -139,10 +171,11 @@ func fit_layout(view_size: Vector2, safe_area: Rect2, density: float = 1.0) -> v
 		if not button is Button: continue
 		button.custom_minimum_size.y = 48.0 * scale_factor
 		button.add_theme_font_size_override("font_size", font_size)
-	for label: Control in [player_name, health_label, stamina_label, connection, target_name, target_health, menu_button, attack_button, $MenuPanel/Scroll/Content/Diagnostics, $MenuPanel/Scroll/Content/WorldStudio, $MenuPanel/Scroll/Content/QuestAvailability, $MenuPanel/Scroll/Content/Close, notice_text]:
+	for label: Control in [player_name, health_label, stamina_label, connection, target_name, target_health, menu_button, attack_button, $MenuPanel/Scroll/Content/Diagnostics, $MenuPanel/Scroll/Content/WorldStudio, $MenuPanel/Scroll/Content/Settings, $MenuPanel/Scroll/Content/QuestAvailability, $MenuPanel/Scroll/Content/Close, notice_text]:
 		label.add_theme_font_size_override("font_size", font_size)
 	$MenuPanel/Scroll/Content/Diagnostics.custom_minimum_size.y = 48.0 * scale_factor
 	$MenuPanel/Scroll/Content/WorldStudio.custom_minimum_size.y = 48.0 * scale_factor
+	$MenuPanel/Scroll/Content/Settings.custom_minimum_size.y = 48.0 * scale_factor
 	$MenuPanel/Scroll/Content/Close.custom_minimum_size.y = 48.0 * scale_factor
 	var margin := 16.0 * scale_factor
 	var usable_width := maxf(0.0, safe.size.x - 2.0 * margin)
